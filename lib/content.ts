@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import type { ShapeName } from "../app/components/shapes";
 
 const root = path.join(process.cwd(), "content");
 
@@ -18,11 +19,21 @@ export type Project = {
   slug: string;
   title: string;
   date: string;         // e.g. "2026-04"
-  status: "Active" | "Shipped" | "Paused";
+  status: "Active" | "Finished" | "Paused";
+  builtWith: string;
   description: string;
-  githubRepo: string;   // repo name — used as mock seed now, real API later
+  githubRepo?: string;  // repo name under github.com/junshenlye
+  result?: string;      // competition result, if any
 };
 
+export type Result = {
+  place: string;
+  event: string;
+  note: string;
+  href?: string;
+};
+
+/** [project key, ISO date] */
 export type ExperienceEntry = {
   type: "work" | "education";
   org: string;
@@ -96,7 +107,28 @@ export function getExperience(): ExperienceEntry[] {
 
 // ── Skills ────────────────────────────────────────────────────────────────────
 
-/** Returns skill groups shown on the experience page. */
+/** Returns skill groups from the manifest. */
 export function getSkills(): Skill[] {
   return readJson<Skill[]>(path.join(root, "skills.json"));
+}
+
+// ── Results ─────────────────────────────────────────────────────────────────────
+
+/** Returns competition results, best first. */
+export function getResults(): Result[] {
+  return readJson<Result[]>(path.join(root, "results.json"));
+}
+
+export type Question = { shape: ShapeName; ask: string; answer: string; more: string; href: string; link: string };
+
+/** Returns the questions on the homepage, with my answers. */
+export function getQuestions(): Question[] {
+  return readJson<Question[]>(path.join(root, "questions.json"));
+}
+
+export type Area = { name: string; places: string[] };
+
+/** Returns the kinds of work I do, with the jobs and projects that involved each. */
+export function getAreas(): Area[] {
+  return readJson<Area[]>(path.join(root, "areas.json"));
 }

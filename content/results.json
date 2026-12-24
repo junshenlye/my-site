@@ -1,0 +1,26 @@
+[
+  {
+    "place": "1st",
+    "event": "NUS FinTech Summit 2025, BGA Track",
+    "note": "A way for countries to trade carbon credits without selling the same one twice.",
+    "href": "/projects/carbon-credits"
+  },
+  {
+    "place": "1st",
+    "event": "HacX! 2024",
+    "note": "A guard that stops rescuers' ropes from wrecking windows.",
+    "href": "/projects/hacx-dart"
+  },
+  {
+    "place": "3rd",
+    "event": "NUS FinTech Summit 2026",
+    "note": "Short loans for shipowners who are waiting to be paid.",
+    "href": "/projects/sea-link-finance"
+  },
+  {
+    "place": "Top 16",
+    "event": "BrainHack 2025, Advanced Track",
+    "note": "Semi-finals, and we won the surprise round without using AI.",
+    "href": "/projects/brainhack"
+  }
+]

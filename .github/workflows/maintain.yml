@@ -1,0 +1,49 @@
+name: Weekly upkeep
+
+# Opens at most one small pull request. Protect main with a ruleset, so that it can't push there.
+on:
+  schedule:
+    - cron: "0 2 * * 1"      # Mondays, 10:00 in Singapore
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency: upkeep
+
+jobs:
+  upkeep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
+    env:
+      HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+    steps:
+      - if: env.HAS_KEY != 'true'
+        run: echo "::notice::Upkeep is off. Add the ANTHROPIC_API_KEY secret to turn it on."
+      - if: env.HAS_KEY == 'true'
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - if: env.HAS_KEY == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - if: env.HAS_KEY == 'true'
+        run: npm ci
+      - if: env.HAS_KEY == 'true'
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            REPO: ${{ github.repository }}
+
+            Read .claude/agents/maintainer.md and do the weekly upkeep it describes.
+          claude_args: |
+            --permission-mode default
+            --model claude-sonnet-5-6
+            --max-turns 60
+            --allowedTools "Read,Edit,Write,Grep,Glob,Bash(npm run check),Bash(npm audit:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git switch -c upkeep/*),Bash(git add:*),Bash(git commit:*),Bash(git push -u origin upkeep/*),Bash(gh pr list --json headRefName),Bash(gh pr create:*),Bash(curl -sIL:*)"

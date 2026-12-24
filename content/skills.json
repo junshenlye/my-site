@@ -1,6 +1,26 @@
 [
-  { "label": "Languages", "items": "Python · C · JavaScript · TypeScript" },
-  { "label": "Web",       "items": "Next.js · React · Node.js"            },
-  { "label": "Tools",     "items": "Git · Linux · Postgres"               },
-  { "label": "Learning",  "items": "Go · Systems programming · Compilers" }
+  {
+    "label": "Languages",
+    "items": "Python · C · JavaScript · TypeScript"
+  },
+  {
+    "label": "Web",
+    "items": "Next.js · React · Angular · FastAPI · Node.js"
+  },
+  {
+    "label": "Cloud and infrastructure",
+    "items": "AWS · Docker · Proxmox · Terraform · Ansible · NGINX · Tailscale"
+  },
+  {
+    "label": "Edge and hardware",
+    "items": "ROS2 · NVIDIA Jetson · Raspberry Pi · ESP32 · Arduino"
+  },
+  {
+    "label": "Data",
+    "items": "PostgreSQL · Grafana · InfluxDB · Node-RED · Power BI · pandas"
+  },
+  {
+    "label": "Learning",
+    "items": "Go · Systems programming · Compilers"
+  }
 ]

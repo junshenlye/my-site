@@ -16,7 +16,7 @@ Most portfolio sites are frozen in time. They show a version of you that existed
 
 This site is built differently. The content is intentionally empty at launch. The writing section fills up as posts get written. Projects appear when they're worth documenting. Experience gets added when there's experience worth adding. Nothing is fabricated to make the page look fuller than it is.
 
-The design reflects that too — clean holding states instead of placeholder content, a contribution graph that shows real activity, and a structure that makes adding one new thing as simple as editing a text file.
+The design reflects that too — clean holding states instead of placeholder content, and a structure that makes adding one new thing as simple as editing a text file.
 
 ---
 
@@ -46,16 +46,6 @@ Roles and education, documented plainly. Added as they accumulate. No inflated t
 
 ---
 
-## The activity graph
-
-The contribution heatmap on the landing page is pulled live from GitHub. It shows real commit activity — not a graphic, not a decoration. When there's nothing happening, the graph is quiet. When there's a lot happening, it shows.
-
-It's there because showing up consistently matters more than showing off finished things. The graph is a record of the work, not the result.
-
-The graph updates automatically every hour — so it's always current without needing to rebuild the site.
-
----
-
 ## How it stays current
 
 The site is designed to be updated like a notebook, not rebuilt like a project. New content is a JSON entry and an HTML file. No CMS, no dashboard, no rebuild pipeline to think about. Write the post, drop the file in, push — it's live.
@@ -71,13 +61,49 @@ Blog posts live in two places:
 
 The blog loader sorts posts by the ISO `date` field automatically, newest first, so the JSON file does not need to stay manually ordered.
 
+### Adding a project
+
+1. Add an entry to `content/projects/index.json`. Only list the good ones. They show in this order.
+2. Create the matching page at `content/projects/posts/<slug>.html`.
+
+### The homepage
+
+| Part | Component | Content |
+|---|---|---|
+| The questions | `Ask.tsx`, `Drawing.tsx`, `shapes.ts` | `content/questions.json`. Like a diffusion model: each question's `shape` forms out of noise, and the words fill in from blanks in any order. Every answer must be true. Shapes are drawn in `shapes.ts` |
+
+Competition results are in `content/results.json`. The experience page has a short skills list (`content/skills.json`) and a block for each job or project by kind of work (`Areas.tsx`, `content/areas.json`). Amber always means something is live.
+
+---
+
+### Checks and upkeep
+
+Run `npm run check` before pushing. It lints, checks types, builds the site and tests every page in Chrome, on desktop and phone sizes.
+
+| What | When | Needs |
+|---|---|---|
+| Checks (`ci.yml`) | Every pull request, pushes to `main`, and Mondays | Nothing |
+| Agent review (`review.yml`) | Every pull request that isn't a draft | `ANTHROPIC_API_KEY` |
+| Weekly upkeep (`maintain.yml`) | Mondays, or run by hand | `ANTHROPIC_API_KEY` |
+| Dependency updates (`dependabot.yml`) | Mondays | Nothing |
+
+The agents' instructions are in `.claude/agents/`. Agents comment and open pull requests. A person merges.
+
+To turn the agents on:
+
+1. Install the [Claude GitHub App](https://github.com/apps/claude) on this repo. Weekly upkeep needs it.
+2. Add `ANTHROPIC_API_KEY` under Settings, Secrets and variables, Actions. Runs use paid credits.
+3. Add a ruleset on `main` that requires a pull request and the `check` job. Without it, nothing but its instructions stops the upkeep agent pushing to `main`.
+
+---
+
 HTML is used intentionally instead of Markdown so post layouts can keep tighter visual control when needed.
 
 ---
 
 ## Built with
 
-Next.js · TypeScript · IBM Plex Mono + IBM Plex Sans · GitHub GraphQL API · Vercel
+Next.js · TypeScript · IBM Plex · Vercel
 
 ---
 

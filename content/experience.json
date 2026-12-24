@@ -1,1 +1,99 @@
-[]
+[
+  {
+    "type": "work",
+    "org": "HTX, Forensic Centre of Expertise",
+    "role": "Research Assistant",
+    "period": "Jun 2026 – Aug 2026",
+    "location": "Singapore",
+    "description": "How far can you trust a sensor? I built a software interface for spectroscopy sensors, designed experiments to see how consistent the measurements were, and used machine learning to study the results.",
+    "tags": [
+      "Sensors",
+      "AI/ML",
+      "Experiment design"
+    ]
+  },
+  {
+    "type": "work",
+    "org": "DBS, CPF/SRS Settlement Team",
+    "role": "Operation Analyst",
+    "period": "Mar 2026 – Jun 2026",
+    "location": "Singapore",
+    "description": "Checked every day that trades in unit trusts, funds and insurance matched up. Preparing the data took about 20 minutes, so I wrote reusable Excel scripts that got it down to 5.",
+    "tags": [
+      "Settlement",
+      "Reconciliation",
+      "Excel"
+    ]
+  },
+  {
+    "type": "work",
+    "org": "HTX, Q2 Team",
+    "role": "Forward Deployment Engineer Intern",
+    "period": "Jan 2025 – Dec 2025",
+    "location": "Singapore",
+    "description": "Spent a year getting new technology out to the people who'd use it. I set up the cloud and video streaming that got AI results to operations teams, built a control panel for a robot, and led two of three quick robotics prototypes with the civil defence force (SCDF).",
+    "tags": [
+      "AWS",
+      "ROS2",
+      "Docker",
+      "NVIDIA Jetson",
+      "Next.js",
+      "FastAPI"
+    ]
+  },
+  {
+    "type": "work",
+    "org": "Perfingo Tech",
+    "role": "Software Engineer Intern",
+    "period": "Sep 2023 – Dec 2023",
+    "location": "Singapore",
+    "description": "My first software internship. I built features for a web app, sketched layouts for the team to discuss, and took part in sprint planning and code reviews.",
+    "tags": [
+      "Angular",
+      "TailwindCSS",
+      "FastAPI",
+      "Figma"
+    ]
+  },
+  {
+    "type": "work",
+    "org": "Sunningdale Tech",
+    "role": "Business Development Intern",
+    "period": "May 2023 – Aug 2023",
+    "location": "Singapore",
+    "description": "A monthly report took two to three weeks to put together. I automated it and got it under a day. I also built dashboards for the factory's moulds and production forecasts, and moved compliance checks onto an app, with RFID sign-in.",
+    "tags": [
+      "Python",
+      "Excel VBA",
+      "PowerApps",
+      "RFID"
+    ]
+  },
+  {
+    "type": "education",
+    "org": "Singapore Institute of Technology",
+    "role": "B.Sc. (Hons) in Applied Computing (FinTech)",
+    "period": "Sep 2026 – Mar 2029",
+    "location": "Singapore",
+    "description": "",
+    "tags": []
+  },
+  {
+    "type": "education",
+    "org": "Amazon Web Services",
+    "role": "AWS Certified Cloud Practitioner",
+    "period": "Oct 2025 – Oct 2028",
+    "location": "",
+    "description": "",
+    "tags": []
+  },
+  {
+    "type": "education",
+    "org": "Nanyang Polytechnic",
+    "role": "Diploma in Advanced & Digital Manufacturing",
+    "period": "Apr 2020 – Sep 2023",
+    "location": "Singapore",
+    "description": "Dean's List. Sanwa Plastic Industry Award for outstanding project work.",
+    "tags": []
+  }
+]

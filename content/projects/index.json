@@ -1,1 +1,76 @@
-[]
+[
+  {
+    "slug": "hacx-dart",
+    "title": "A rope guard for rescuers",
+    "date": "2024",
+    "status": "Finished",
+    "description": "It stops a rescuer's rope from wrecking the window frame it runs over. My team won with it.",
+    "result": "1st place, HacX! 2024",
+    "builtWith": "3D printing, ANSYS"
+  },
+  {
+    "slug": "sit-tooling",
+    "title": "Study room bot",
+    "date": "2026-12",
+    "status": "Active",
+    "description": "The school booking site shows one room at a time. My bot shows me every room in one picture, then books the one I pick.",
+    "githubRepo": "SIT_Tooling",
+    "builtWith": "Node.js, MCP, Telegram"
+  },
+  {
+    "slug": "brainhack",
+    "title": "Winning an AI round without AI",
+    "date": "2025",
+    "status": "Finished",
+    "description": "A surprise challenge at a machine learning competition. We skipped the model and solved it in under 20 minutes.",
+    "result": "Surprise Challenge winner and top 16, BrainHack 2025",
+    "builtWith": "Whisper, plain algorithms"
+  },
+  {
+    "slug": "home-lab",
+    "title": "Home lab",
+    "date": "2026-06",
+    "status": "Active",
+    "description": "Two small servers in a rack at home. It's where I learn to run things properly, and where my bot lives.",
+    "githubRepo": "HomeLab",
+    "builtWith": "Proxmox, Tailscale"
+  },
+  {
+    "slug": "flume",
+    "title": "The motor that stops itself",
+    "date": "2026-12",
+    "status": "Active",
+    "description": "It stirs water for a 90-minute underwater experiment, and is built to stop safely with nobody there. In testing.",
+    "githubRepo": "NTU_sensor_integration",
+    "builtWith": "Python, ESP32, Modbus"
+  },
+  {
+    "slug": "stackplan",
+    "title": "Stackplan",
+    "date": "2026-11",
+    "status": "Finished",
+    "description": "It reads your module briefs and puts every deadline on one calendar. Click one, and it shows you where it found it. Built with my team.",
+    "githubRepo": "INF1103-P3-Team7-Project2",
+    "builtWith": "Python, FastAPI, PostgreSQL, Docker"
+  },
+  {
+    "slug": "carbon-credits",
+    "title": "Carbon credit trading",
+    "date": "2025-01",
+    "status": "Finished",
+    "description": "Countries can trade the emissions they cut. My team built a prototype that stops a used credit being sold again.",
+    "githubRepo": "NUSFintech",
+    "result": "1st place, BGA Track, NUS FinTech Summit 2025",
+    "builtWith": "Solidity, Hardhat"
+  },
+  {
+    "slug": "sea-link-finance",
+    "title": "Sea Link Finance",
+    "date": "2026-01",
+    "status": "Finished",
+    "description": "Shipowners wait a long time to be paid. My team prototyped short loans, priced on how reliably they deliver.",
+    "githubRepo": "Lab-Rats-LXVII",
+    "result": "2nd runner-up, NUS FinTech Summit 2026",
+    "builtWith": "Next.js, XRP Ledger"
+  }
+]

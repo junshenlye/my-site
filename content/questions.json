@@ -1,0 +1,7 @@
+[
+  {"shape": "phone", "ask": "Who books your study rooms?", "answer": "A bot that checks every room", "more": "My school's booking site makes you check one room at a time. My bot sends me one picture of the whole school, and I pick a free room.", "href": "/projects/sit-tooling", "link": "See the bot"},
+  {"shape": "trophy", "ask": "Can you win an AI round without AI?", "answer": "We did, in 20 minutes", "more": "It was the surprise round at BrainHack, and we won it. My team skipped the AI model, wrote some simple matching code, and got 99.9% right.", "href": "/projects/brainhack", "link": "How we did it"},
+  {"shape": "rescue", "ask": "What do you do with a borrowed 3D printer?", "answer": "Get rescuers down safely", "more": "They go down buildings on ropes, and the ropes wreck the windows. My team made a guard for that, and it came first.", "href": "/projects/hacx-dart", "link": "See the rope guard"},
+  {"shape": "motor", "ask": "What if the computer dies underwater?", "answer": "The motor saves itself", "more": "Nobody can reach it for 90 minutes. The fix was in the manual all along, switched off by default.", "href": "/projects/flume", "link": "See the motor"},
+  {"shape": "rack", "ask": "Why keep servers at home?", "answer": "To learn how things stay up", "more": "Infrastructure is the part nobody sees. I have two small servers, and I'm still learning to run them well.", "href": "/projects/home-lab", "link": "See the home lab"}
+]

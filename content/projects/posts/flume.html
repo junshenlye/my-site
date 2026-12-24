@@ -1,0 +1,10 @@
+<p>This motor stirs water over a bed of sediment while sensors and a camera record what happens. It has to run underwater for about 90 minutes, with nobody able to reach it. A Raspberry Pi runs all of it.</p>
+<p>While writing down what could go wrong, I got to this one: what if the Pi crashes in the middle of a run? The answer was that the motor keeps turning. Nobody is left to tell it to stop.</p>
+<h2>The obvious fix has the same problem</h2>
+<p>My code already stopped the motor when something failed. But that code runs on the Pi, so it's no help when the Pi is the thing that died.</p>
+<h2>It was in the manual</h2>
+<p>The motor's driver can already do this. If it hears nothing for a set time, it stops by itself. It's just switched off by default. So now the Pi turns it on before the motor moves. I tried it on the real driver at 5 rpm, and it braked.</p>
+<h2>Then I broke my own code</h2>
+<p>My stop function used to wait 11 seconds in silence while the motor slowed down. With the failsafe on, a normal stop would have looked like a crash. I had to fix that first.</p>
+<h2>Where it is now</h2>
+<p>Still in testing, and not in the water yet. One sensor has gone quiet in two test runs, and I haven't found out why.</p>

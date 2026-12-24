@@ -1,0 +1,11 @@
+<p>Booking a study room at school isn't hard. Finding an empty one is. The booking site makes you look at one room at a time, so you open a room, see it's taken, go back, and try the next one.</p>
+<h2>The whole school in one picture</h2>
+<p>So I made a Telegram bot. I pick a day, and it reads every room's timetable and sends me one picture: a row for each room, a box for each half hour. I can see what's free straight away, and book it in the same chat.</p>
+<p>If it couldn't read a room, it marks it as unknown. It never guesses that a room is free.</p>
+<h2>It only tries once</h2>
+<p>Booking had its own problem. Say the bot presses "book" and the page never finishes loading. Did it work? Most software would try again. Here, that could book a second room, or take a slot from someone who needs it.</p>
+<p>So it sends each booking once, then opens my list of bookings and looks for it. If it can't tell, it says so and asks me to check. I'd rather check one booking by hand than find out I made two.</p>
+<h2>I can also just ask</h2>
+<p>I can ask an AI agent for "a room every Thursday in December". It makes a list, I say yes, and it books exactly that list. It follows the same rules as the bot.</p>
+<p>It opens my lecture slides in Telegram too. It all runs on a server at home.</p>
+<p class="dim">Unofficial, not affiliated with SIT, and built for my own account.</p>

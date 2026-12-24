@@ -12,6 +12,8 @@
 
 # testing
 /coverage
+/test-results/
+/playwright-report/
 
 # next.js
 /.next/
@@ -44,4 +46,5 @@ next-env.d.ts
 # AI / Claude
 CLAUDE.md
 AGENTS.md
-.claude/
+.claude/*
+!.claude/agents/

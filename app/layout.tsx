@@ -6,18 +6,18 @@ import "./globals.css";
 const ibmPlexMono = IBM_Plex_Mono({
   variable: "--font-ibm-plex-mono",
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: ["400", "600"],
 });
 
 const ibmPlexSans = IBM_Plex_Sans({
   variable: "--font-ibm-plex-sans",
   subsets: ["latin"],
-  weight: ["400", "500"],
+  weight: ["400", "600"],
 });
 
 export const metadata: Metadata = {
   title: "Jun Shen",
-  description: "Computing student. Builder. Singapore.",
+  description: "A student in Singapore who likes computers, engineering and building stuff.",
 };
 
 export default function RootLayout({
@@ -28,9 +28,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${ibmPlexMono.variable} ${ibmPlexSans.variable} h-full`}
+      className={`${ibmPlexMono.variable} ${ibmPlexSans.variable}`}
     >
-      <body className="min-h-full">
+      <body>
         {children}
         <Analytics />
       </body>

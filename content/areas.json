@@ -1,0 +1,6 @@
+[
+  {"name": "Software", "places": ["Study room bot", "Stackplan", "Underwater motor", "Carbon credit trading", "Sea Link Finance", "HTX robotics", "HTX forensics", "Perfingo Tech", "Sunningdale Tech"]},
+  {"name": "Hardware", "places": ["Rope guard", "Underwater motor", "HTX robotics", "HTX forensics"]},
+  {"name": "Deployment", "places": ["Home lab", "Study room bot", "Stackplan", "HTX robotics"]},
+  {"name": "Data and AI", "places": ["BrainHack", "Stackplan", "HTX forensics", "DBS", "Sunningdale Tech"]}
+]
