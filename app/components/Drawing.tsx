@@ -4,15 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import { LAYERS, Printer } from "./printer";
 import { clamp, ease, shapes, type Shape, type ShapeName } from "./shapes";
 
-// A transformer that makes pictures. It is a row of sheets that stand upright: static goes in on the left, and at every sheet on its way
-// to the front the picture gets clearer. Then the sheets close up into one. All of it is drawn in text characters.
-const OPEN = 550;                       // ms for the row to open
-const BEAT = 430;                       // ms from one sheet to the next
+// A transformer that makes pictures. It is a row of sheets that stand upright and come towards us from left to right. A lit one glides along
+// it, from static to clear, and at the end it grows until it is all there is. All of it is drawn in text characters.
+const OPEN = 450;                       // ms for the old picture to be put away, while the row appears
+const BEAT = 70;                        // ms for the light to go from one sheet to the next
 const IDLE = 500;                       // ms that the row is at rest at first, before any question
-const PAUSE = 200;                      // ms that the last sheet stands still before it turns
+const PAUSE = 300;                      // ms that the whole row can be read, with the finished picture at its end
 const MADE = OPEN + (LAYERS - 1) * BEAT + PAUSE;
-const CLOSE = 800;                      // ms for it to close up again
-const LOOK = [0.8, 0.36];                 // how far the open row is turned, and from how far above it is seen
+const CLOSE = 600;                      // ms for the last sheet to grow until it is all there is
 const FRAME = 26;                       // ms between two drawings, at least: 33 on most screens
 const SLOW = 42;                        // ms between them, on average, that is too slow
 const REST = 2500;                      // ms it stays where a visitor leaves it
@@ -20,24 +19,21 @@ const DONE = 99_999;
 export const LAST = LAYERS + 1;         // one beat for every sheet, and one more for the last words to cool down
 export const FINISHED = LAST + 1;       // and then the picture is there
 
-/** Where the light is after so many beats: it waits at every sheet, and then goes on to the next one. */
-const climb = (beats: number) => Math.min(LAYERS - 1, Math.floor(beats) + ease(clamp((beats % 1) * 1.5 - 0.5)));
-
 const within = ({ yaw, reach = Infinity }: Shape, turn: number) => Math.min(reach - yaw, Math.max(-reach - yaw, turn));
 
 type Props = { shape: ShapeName; asked: number; live: boolean; still: boolean; flat: boolean; setFlat: (flat: boolean) => void; onTap: () => void; onBeat: (beat: number, asked: number) => void };
 
-/** Each time a question is `asked` the row opens, the old picture is wiped off, and `shape` is made. The first time the row is open already. `onBeat` tells where it is, so everything else can keep time with it. `flat` means there is no graphics card to draw with, so it shows a saved picture. Drag it, or use the arrow keys, to turn it. A tap goes on to the next one. */
+/** Each time a question is `asked` the old picture goes back to the start of the row, and `shape` is made. The first time the row is there already. `onBeat` tells where it is, so everything else can keep time with it. `flat` means there is no graphics card to draw with, so it shows a saved picture. Drag it, or use the arrow keys, to turn it. A tap goes on to the next one. */
 export default function Drawing({ shape, asked, live, still, flat, setFlat, onTap, onBeat }: Props) {
   const [drawn, setDrawn] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const state = useRef<{ printer?: Printer | null; shape: Shape; clock: number; t: number; open: number; wave: number; from: { open: number; wave: number }; pace: number; since: number; asked: number; beat: number; turn: number; tilt: number; push: number; idle: number; held: { x: number; y: number; far: number } | null; draw: () => void } | null>(null);
+  const state = useRef<{ printer?: Printer | null; shape: Shape; clock: number; t: number; pace: number; since: number; asked: number; beat: number; turn: number; tilt: number; push: number; idle: number; held: { x: number; y: number; far: number } | null; draw: () => void } | null>(null);
 
   useEffect(() => {
-    const s = (state.current ??= { shape: shapes[shape], clock: 0, t: 0, open: 0, wave: 0, from: { open: 1, wave: 0 }, pace: FRAME, since: 0, asked, beat: -1, turn: 0, tilt: 0, push: 0, idle: 0, held: null, draw: () => {} });
+    const s = (state.current ??= { shape: shapes[shape], clock: 0, t: 0, pace: FRAME, since: 0, asked, beat: -1, turn: 0, tilt: 0, push: 0, idle: 0, held: null, draw: () => {} });
     const target: Shape = shapes[shape];
-    if (s.asked !== asked) { s.asked = asked; s.beat = -1; s.since = s.clock; s.from = { open: s.open, wave: s.wave }; s.push = 0; }
+    if (s.asked !== asked) { s.asked = asked; s.beat = -1; s.since = s.clock; s.push = 0; }
     const take = () => { s.shape = target; s.turn = s.tilt = 0; };
     if (still && s.clock === s.since) { s.since = s.clock - DONE; take(); }      // nothing moves, so go straight to the end
 
@@ -69,7 +65,7 @@ export default function Drawing({ shape, asked, live, still, flat, setFlat, onTa
       if (waits || s.shape !== target) {
         const next = s.printer?.state(target);                       // starts to prepare the new picture, if that wasn't done yet
         if (next === "broken") giveUp();
-        if (next === "busy" && t >= OPEN) {                          // the row rests a little longer, and before the first question the light goes and comes back once more
+        if (next === "busy" && t >= OPEN) {                          // the row rests a little longer
           const more = idle ? 2 * IDLE : t - OPEN + 1;
           s.since += more;
           t -= more;
@@ -77,12 +73,10 @@ export default function Drawing({ shape, asked, live, still, flat, setFlat, onTa
         if (t >= OPEN) take();
       }
       const beats = Math.max(0, t - OPEN) / BEAT;
-      s.open = t < OPEN ? Math.max(s.from.open, ease(clamp(t / OPEN))) : 1 - ease(clamp((t - MADE) / CLOSE));
-      s.wave = t >= OPEN ? climb(beats) : s.from.wave + (Math.round(s.from.wave) - s.from.wave) * ease(clamp((t / OPEN) * 2));
+      const wave = Math.min(LAYERS - 1, beats);
+      const away = asked === 0 || t >= OPEN ? 1 : ease(clamp(t / OPEN));
+      const out = t < OPEN ? 0 : ease(clamp((t - MADE) / CLOSE));
       s.t = t < OPEN ? s.t + passed : Math.max(0, t - MADE - CLOSE);
-      const rest = t >= OPEN ? 1 - ease(clamp((t - OPEN) / 250)) : idle ? 1 : ease(clamp((t / OPEN) * 1.6 - 0.6));
-      const landed = t < OPEN ? 1 : beats < LAYERS - 1 ? beats % 1 : clamp(beats - LAYERS + 1);
-      const light = idle && t < OPEN ? (0.5 - Math.cos((Math.PI * (OPEN - t)) / IDLE) / 2) * -1.2 : s.open ? s.wave : still ? 2 * LAYERS : ((t - MADE) / 200) % (4 * LAYERS);      // a glint still runs through a finished stack now and then
 
       if (!s.held) {
         s.turn = within(s.shape, s.turn + s.push * passed);
@@ -104,13 +98,12 @@ export default function Drawing({ shape, asked, live, still, flat, setFlat, onTa
       if (el.width !== w || el.height !== h) { el.width = w; el.height = h; s.pace = FRAME; }
       s.printer.print(s.shape, ratio, getComputedStyle(el).fontFamily, {
         yaw: s.shape.yaw + Math.sin(s.clock / 5200) * 0.1 + s.turn, pitch: clamp((s.shape.pitch + s.tilt) / 1.2) * 1.2,
-        clock: s.clock, t: s.t, open: s.open, wave: s.wave, rest, light, landed, seed: asked,
-        look: [0.4 + clamp((LOOK[0] - 0.4 + Math.sin(s.clock / 3100) * 0.06 + s.turn) / 0.8) * 0.8, clamp((LOOK[1] + s.tilt) / 0.9) * 0.9],
+        clock: s.clock, t: s.t, wave, away, out, seed: asked, bare: waits,
       });
       if (s.beat < 0) setDrawn(true);
       const beat = t < OPEN ? 0 : t < MADE + CLOSE ? Math.min(LAST, 1 + Math.floor((t - OPEN) / BEAT)) : FINISHED;
       if (beat !== s.beat) onBeat((s.beat = beat), asked);
-      if (s.open === 0 && s.printer.warm()) last = 0;           // that frame says nothing about the speed
+      if (out === 1 && s.printer.warm()) last = 0;           // that frame says nothing about the speed
     };
     s.draw = () => { if (!live) { cancelAnimationFrame(frame); frame = requestAnimationFrame(paint); } };
     const lost = (e: Event) => { e.preventDefault(); giveUp(); };

@@ -22,11 +22,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       description: meta.description,
       type: "article",
       publishedTime: meta.date,
-    },
-    twitter: {
-      card: "summary",
-      title,
-      description: meta.description,
+      images: "/opengraph-image.png",      // it would lose the one from the layout
     },
   };
 }

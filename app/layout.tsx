@@ -18,6 +18,8 @@ const ibmPlexSans = IBM_Plex_Sans({
 export const metadata: Metadata = {
   title: "Jun Shen",
   description: "A student in Singapore who likes computers, engineering and building stuff.",
+  openGraph: { type: "website", siteName: "Jun Shen" },      // the title and the text come from each page, and the picture from opengraph-image.png
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({
