@@ -115,8 +115,8 @@ uniform vec4 now;                     // where the light is, how far the old pic
 uniform float wide;                   // the width of the picture next to its height
 out vec4 color;                       // white, amber, and how strong the outline is. An outline of about 0.2 is part of a block, and one of about 0.32 the edge of a thin sheet
 const int TOP = ${LAYERS - 1}, EVERY = 6;          // every sixth sheet keeps what the picture was there
-const float FAR = 0.45, NEAR = 0.85;               // half the height of the first and last place in the row, next to half the picture's
-const float SLIM = 0.49, CROP = 0.85;              // a sheet in the row is narrower than the picture, and shows this much of its width
+const float FAR = 0.24, NEAR = 0.52;               // half the height of the first and last place in the row, next to half the picture's
+const float SLIM = 1.0;                            // a sheet in the row has the same shape as the picture, so nothing is squeezed or cut
 const float REACH = (1.96 - 2.0 * SLIM * NEAR) / (NEAR - FAR);      // how far along the row goes for each step that a sheet gets larger
 float hash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 
@@ -174,12 +174,11 @@ void main() {
   // The lit sheet, in front of all. It glides along the row, and at the end it goes on growing until it is all there is.
   float home = away < 1.0 ? 1.0 - away : grown;
   vec3 at = mix(place(away < 1.0 ? 0.0 : light), vec3(0, 0, 1), home);
-  Sheet s = on(p, at, mix(SLIM, 1.0, home));
+  float slim = mix(SLIM, 1.0, home);
+  Sheet s = on(p, at, slim);
   if (inside(s)) {
     if (home < 0.2 && (away >= 1.0 || away > 0.25) && rim(s, 1.2)) { color = vec4(0, 0.02, 1, 1); return; }
-    // The whole picture is on it by the time it is clear, and before it grows.
-    float shows = max(smoothstep(0.0, 0.25, home), away < 1.0 ? 0.0 : clamp((light - 23.0) / 5.0, 0.0, 1.0));
-    vec2 uv = s.q * vec2(mix(CROP, 1.0, shows), 1);
+    vec2 uv = s.q * vec2(slim, 1);
     vec3 c;
     if (away < 1.0) c = paint(uv, int(5.99 - 5.99 * away), at.z);             // the old picture breaks up again
     else {
@@ -209,7 +208,7 @@ void main() {
     if (seam(k) && i > 0) return;
     if (!inside(k)) continue;
     if (rim(k, 1.5)) { if (there > 0.5) color = vec4(0.55, 0, 1, 1); return; }
-    vec3 c = paint(k.q * vec2(CROP, 1), i / EVERY, at.z);
+    vec3 c = paint(k.q * vec2(SLIM, 1), i / EVERY, at.z);
     if (c.b > 0.15 && c.b < 0.25) color = vec4(c.rg, 0.16 + (c.b - 0.16) * there, 1);
     else color = vec4(c * step(0.5, there), 1);
     return;
