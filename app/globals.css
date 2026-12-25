@@ -7,6 +7,7 @@
   --line: #D9D9D9;
   --live: #A85400;            /* amber means something is live */
   --mono: var(--font-ibm-plex-mono), ui-monospace, Menlo, monospace;
+  --sides: 48px;              /* empty space left and right of the page, together */
   --sans: var(--font-ibm-plex-sans), system-ui, sans-serif;
 }
 .hero, .panel, .is-home .site-nav {
@@ -32,7 +33,7 @@ a:hover { text-decoration-thickness: 2px; }
 /* ── Shell ── */
 .sheet { position: relative; min-height: 100vh; display: flex; flex-direction: column; overflow-x: clip; }
 .sheet > main { flex: 1; }
-.wide-col { width: min(100% - 48px, 1120px); margin-inline: auto; }
+.wide-col { width: min(100% - var(--sides), 1120px); margin-inline: auto; }
 .col { width: min(100% - 48px, 720px); margin-inline: auto; padding-top: 48px; }
 .site-nav { position: relative; z-index: 1; display: flex; justify-content: space-between; gap: 24px; padding: 24px 0; font: 400 15px/1.5 var(--mono); color: var(--ink); }
 .is-home .site-nav { position: absolute; left: 0; right: 0; }
@@ -140,7 +141,8 @@ button.tool[aria-pressed="true"] { font-weight: 600; text-decoration-color: var(
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.2s; }
 
 @media (max-width: 860px) {
-  .wide-col, .col { width: calc(100% - 40px); }
+  :root { --sides: 40px; }
+  .col { width: calc(100% - var(--sides)); }
   .part { grid-template-columns: minmax(0, 1fr); margin-top: 88px; }
   .links { gap: 16px; }
   .site-nav { font-size: 14px; gap: 12px; }

@@ -1,85 +1,72 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useCallback, useRef, useState } from "react";
 import type { Question } from "../../lib/content";
-import Drawing from "./Drawing";
+import Drawing, { FINISHED, LAST } from "./Drawing";
+import { LAYERS } from "./printer";
 import { noise } from "./shapes";
 import { useLive } from "./useLive";
 import "./ask.css";
 
-// How long things take, in ms. OPEN is how long the page shows the transformer first. A picked answer stays up for longer.
-const OPEN = 2600, START = 700, WORD = 260, SMALL_WORD = 85, HOLD = 6000, HOLD_PICKED = 10_000;
+const HOLD = 7000;          // ms that a finished answer stays
+
+const STATIC = "@#%&$8XZ0ox*+=;:,.";
 
 const split = (text: string) => text.split(" ");
 
-/** Pick a question. Like a diffusion model, the picture forms out of noise and the words fill in from blanks. */
+/** One question after another. The picture goes through the layers of a transformer, and gets clearer in each. The words fill in with it. */
 export default function Ask({ questions, children }: { questions: Question[]; children: React.ReactNode }) {
-  // It moves on by itself. `asked` counts, so picking the same question again starts it again.
-  const [{ at, said, picked, asked }, set] = useState<{ at: number; said: number | null; picked: boolean; asked: number }>({ at: 0, said: null, picked: false, asked: 0 });
+  const [{ at, beat, asked }, set] = useState<{ at: number; beat: number; asked: number }>({ at: 0, beat: 0, asked: 0 });   // `asked` counts up
+  const [flat, setFlat] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const now = questions[at];
-  const headline = split(now.answer).length;
-  const total = headline + split(now.more).length;
-  const spoken = said ?? 0;
-  const wait = spoken === 0 ? START : spoken < headline ? WORD : spoken < total ? SMALL_WORD : picked ? HOLD_PICKED : HOLD;
 
-  const { ref, running, setRunning, live } = useLive(wait, () => {
-    if (spoken < total) set({ at, said: spoken + 1, picked, asked });
-    else if (!root.current?.querySelector(".ask-words:hover, .ask-words a:focus, .stage:active, .stage:focus-visible"))
-      set({ at: (at + 1) % questions.length, said: 0, picked: false, asked: asked + 1 });
+  // The drawing keeps the time: the words follow its `beat`, and an answer starts to wait when its picture is finished.
+  const onBeat = useCallback((beat: number, asked: number) => set((s) => (s.asked === asked ? { ...s, beat } : s)), []);
+  const next = () => set({ at: (at + 1) % questions.length, beat: 0, asked: asked + 1 });
+  const { ref, running, live } = useLive(flat || beat === FINISHED ? HOLD : null, () => {
+    if (!root.current?.querySelector(".ask-words:hover, .ask-words a:focus, .stage:active, .stage:focus-visible")) next();
   }, asked);
 
-  // While paused, or for someone who prefers less motion, an answer is already said.
-  const shown = said ?? (running ? 0 : total);
-  const lit = shown < total ? shown : Infinity;
-  const ask = (i: number) => set({ at: i, said: running ? 0 : Infinity, picked: true, asked: asked + 1 });
+  // Every layer that the picture goes through brings some more words of both texts, and the top one brings the last. A still picture has all of them.
+  const shown = running && !flat ? Math.min(beat, LAST) : LAST;
+  const opening = asked === 0 && shown === 0;      // no question yet, so nothing of it can be read
 
   return (
     <div ref={ref} className="ask-frame">
       <div className="ask" ref={root}>
         <div className="ask-intro">{children}</div>
-        <Drawing shape={now.shape} seed={at} asked={asked} wait={asked === 0 ? OPEN : 0} live={live} still={!running} />
+        <Drawing shape={now.shape} asked={asked} live={live} still={!running} flat={flat} setFlat={setFlat} onTap={next} onBeat={onBeat} />
 
+        <noscript><style>{".ask-words [data-static] { color: inherit !important } .ask-words [data-static]::after { content: none !important } .ask-words a { opacity: 1 !important }"}</style></noscript>
         <div className="ask-words">
           {/* Every answer sits in the same cell, so the tallest one sets the height and nothing jumps. */}
           {questions.map((q, i) => (
             <div key={q.ask} className={i === at ? "is-on" : undefined} inert={i !== at}>
-              <p className="ask-now" aria-hidden="true">{q.ask}</p>
-              <h2><Said text={q.answer} said={lit} /></h2>
-              <p><Said text={q.more} said={lit - headline} /></p>
-              <Link href={q.href}>{q.link}</Link>
+              <p className="ask-now"><Said text={q.ask} shown={opening ? 0 : LAST} /></p>
+              <h2><Said text={q.answer} shown={i === at ? shown : LAST} /></h2>
+              <p><Said text={q.more} shown={i === at ? shown : LAST} /></p>
+              <Link href={q.href} className={opening ? "is-hidden" : undefined}>{q.link}</Link>
             </div>
           ))}
         </div>
-
-        <ul className="ask-list">
-          {questions.map((q, i) => (
-            <li key={q.ask}><button aria-pressed={i === at} onClick={() => ask(i)}>{q.ask}</button></li>
-          ))}
-        </ul>
-
-        <button className="ask-pause text-button" onClick={() => { set({ at, said: shown, picked, asked }); setRunning(!running); }}>{running ? "Pause" : "Play"}</button>
-        <span className="sr-only" aria-live={picked ? "polite" : "off"}>{picked ? `${now.answer}. ${now.more}` : ""}</span>
       </div>
     </div>
   );
 }
 
-/** The order the words are filled in: shuffled, but the same every time. */
-const shuffled = (count: number) => Array.from({ length: count }, (_, i) => i).sort((a, b) => noise(a, count, 3, 1) - noise(b, count, 3, 1));
+/** The static in place of a word. It is cut off where the word ends, so nothing moves. */
+const scramble = (word: string, beat: number) => Array.from(word + "..", (_, i) => STATIC[Math.floor(noise(i, word.length, beat, 6) * STATIC.length)]).join("");
 
-/** Text that starts as blanks and fills in, in any order. Screen readers get all of it at once. */
-function Said({ text, said }: { text: string; said: number }) {
-  const words = split(text), order = shuffled(words.length);
+/** Text that starts as static. After `shown` layers its share of the words is there, and the newest are lit. Screen readers get all of it at once. */
+function Said({ text, shown }: { text: string; shown: number }) {
+  const words = split(text), after = (layers: number) => Math.round((words.length * layers) / LAYERS - 0.01);
   return (
     <>
       <span className="sr-only">{text}</span>
       <span aria-hidden="true">
-        {words.map((word, i) => {
-          const turn = order.indexOf(i);
-          return <Fragment key={i}><span className={turn < said - 1 ? "is-said" : turn === said - 1 ? "is-new" : undefined}>{word}</span> </Fragment>;
-        })}
+        {words.map((word, i) => <Fragment key={i}><span data-static={i < after(shown) ? undefined : scramble(word, i + shown)} className={i < after(shown - 1) ? "is-said" : i < after(shown) ? "is-new" : undefined}>{word}</span> </Fragment>)}
       </span>
     </>
   );
