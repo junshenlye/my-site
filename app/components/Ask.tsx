@@ -26,10 +26,11 @@ export default function Ask({ questions, children }: { questions: Question[]; ch
   const onBeat = useCallback((beat: number, asked: number) => set((s) => (s.asked === asked ? { ...s, beat } : s)), []);
   const next = () => set({ at: (at + 1) % questions.length, beat: 0, asked: asked + 1 });
   const { ref, running, live } = useLive(flat || beat === FINISHED ? HOLD : null, () => {
-    if (!root.current?.querySelector(".ask-words:hover, .ask-words a:focus, .stage:active, .stage:focus-visible")) next();
+    const hover = matchMedia("(hover: hover)").matches ? ".ask-words:hover, " : "";      // on a touch screen, a tap would count as hovering for good
+    if (!root.current?.querySelector(`${hover}.ask-words a:focus, .stage:active, .stage:focus-visible`)) next();
   }, asked);
 
-  // Every layer that the picture goes through brings some more words of both texts, and the top one brings the last. A still picture has all of them.
+  // Every layer that the picture goes through brings some more words of both texts, and the last one brings the last. A still picture has all of them.
   const shown = running && !flat ? Math.min(beat, LAST) : LAST;
   const opening = asked === 0 && shown === 0;      // no question yet, so nothing of it can be read
 

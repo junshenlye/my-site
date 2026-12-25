@@ -11,12 +11,12 @@
 .ask-intro h1 { font: 600 22px/1.4 var(--sans); letter-spacing: -0.01em; }
 .ask-intro p { max-width: 27em; font-size: 17px; line-height: 1.5; color: var(--dim); text-wrap: pretty; }
 
-.stage { grid-area: stage; position: relative; container-type: inline-size; min-height: 0; margin: -8px var(--bleed) -14px -24px; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.stage { grid-area: stage; position: relative; container-type: size; min-height: 0; margin: -8px var(--bleed) -14px -24px; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .stage:active { cursor: grabbing; }
 .stage canvas, .stage img { position: absolute; width: 100%; height: 100%; object-fit: contain; font-family: var(--mono); pointer-events: none; }
 .stage canvas[hidden] { display: none; }
-/* Until the drawing starts: a saved picture of its first moment, in the same place: a narrow stage makes the sheets smaller, but not the space between them. */
-.stage.is-empty::before { content: ""; position: absolute; inset: 35% 0 auto; translate: 0 -35%; margin: 0 auto; height: min(100%, 66% + 34cqw); aspect-ratio: 1; max-width: 100%; background: url("/drawings/stack.webp") center / 100% 100%; }
+/* Until the drawing starts: a saved picture of its first moment, in the same place. A narrow stage makes the sheets less wide, and a wide one leaves more space between them. */
+.stage.is-empty::before { content: ""; position: absolute; inset: -9% 0; margin: auto; width: min(100%, 50cqh + 50cqw, 115cqh); height: min(105%, 71% + 29cqw); background: url("/drawings/stack.webp") center / 100% 100%; }
 @media (prefers-reduced-motion: reduce) { .stage.is-empty::before { content: none; } }
 
 .ask-words { grid-area: words; position: relative; align-self: start; display: grid; padding: 24px 0; }

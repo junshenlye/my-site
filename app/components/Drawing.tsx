@@ -4,14 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import { LAYERS, Printer } from "./printer";
 import { clamp, ease, shapes, type Shape, type ShapeName } from "./shapes";
 
-// A transformer that makes pictures. It is a stack of sheets: static goes in at the back, and at every sheet on its way
+// A transformer that makes pictures. It is a row of sheets that stand upright: static goes in on the left, and at every sheet on its way
 // to the front the picture gets clearer. Then the sheets close up into one. All of it is drawn in text characters.
-const OPEN = 550;                       // ms for the stack to open
-const BEAT = 380;                       // ms from one sheet to the next
-const IDLE = 500;                       // ms that the stack is at rest at first, before any question
-const MADE = OPEN + (LAYERS - 1) * BEAT;
+const OPEN = 550;                       // ms for the row to open
+const BEAT = 430;                       // ms from one sheet to the next
+const IDLE = 500;                       // ms that the row is at rest at first, before any question
+const PAUSE = 200;                      // ms that the last sheet stands still before it turns
+const MADE = OPEN + (LAYERS - 1) * BEAT + PAUSE;
 const CLOSE = 800;                      // ms for it to close up again
-const LOOK = [0.7, 1.07];               // how far the open stack is turned and tilted
+const LOOK = [0.8, 0.36];                 // how far the open row is turned, and from how far above it is seen
 const FRAME = 26;                       // ms between two drawings, at least: 33 on most screens
 const SLOW = 42;                        // ms between them, on average, that is too slow
 const REST = 2500;                      // ms it stays where a visitor leaves it
@@ -26,7 +27,7 @@ const within = ({ yaw, reach = Infinity }: Shape, turn: number) => Math.min(reac
 
 type Props = { shape: ShapeName; asked: number; live: boolean; still: boolean; flat: boolean; setFlat: (flat: boolean) => void; onTap: () => void; onBeat: (beat: number, asked: number) => void };
 
-/** Each time a question is `asked` the stack opens, the old picture is wiped off, and `shape` is made. The first time the stack is open already. `onBeat` tells where it is, so everything else can keep time with it. `flat` means there is no graphics card to draw with, so it shows a saved picture. Drag it, or use the arrow keys, to turn it. A tap goes on to the next one. */
+/** Each time a question is `asked` the row opens, the old picture is wiped off, and `shape` is made. The first time the row is open already. `onBeat` tells where it is, so everything else can keep time with it. `flat` means there is no graphics card to draw with, so it shows a saved picture. Drag it, or use the arrow keys, to turn it. A tap goes on to the next one. */
 export default function Drawing({ shape, asked, live, still, flat, setFlat, onTap, onBeat }: Props) {
   const [drawn, setDrawn] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
@@ -48,7 +49,7 @@ export default function Drawing({ shape, asked, live, still, flat, setFlat, onTa
       if (live) frame = requestAnimationFrame(paint);
       if (live && last && time - last < FRAME) return;
       if (s.printer === undefined) { s.printer = Printer.on(el, still); setFlat(!s.printer); }
-      const idle = asked === 0 && !still, waits = idle && s.clock - s.since < IDLE;      // the stack is at rest, so there is no hurry for the picture
+      const idle = asked === 0 && !still, waits = idle && s.clock - s.since < IDLE;      // the row is at rest, so there is no hurry for the picture
       const ready = s.printer?.state(waits ? undefined : s.shape);
       if (ready === "broken") giveUp();
       if (ready === "busy") {                                        // the graphics card is still preparing
@@ -64,24 +65,24 @@ export default function Drawing({ shape, asked, live, still, flat, setFlat, onTa
       const passed = live && last ? Math.min(time - last, 60) : 0;
       last = time;
       s.clock += passed;
-      let t = s.clock - s.since - (idle ? IDLE - OPEN : 0);          // ms since the stack started to open
+      let t = s.clock - s.since - (idle ? IDLE - OPEN : 0);          // ms since the row started to open
       if (waits || s.shape !== target) {
         const next = s.printer?.state(target);                       // starts to prepare the new picture, if that wasn't done yet
         if (next === "broken") giveUp();
-        if (next === "busy" && t >= OPEN) {                          // the stack rests a little longer, and before the first question the light goes up and down once more
+        if (next === "busy" && t >= OPEN) {                          // the row rests a little longer, and before the first question the light goes and comes back once more
           const more = idle ? 2 * IDLE : t - OPEN + 1;
           s.since += more;
           t -= more;
         }
         if (t >= OPEN) take();
       }
-      const beats = Math.min(LAYERS - 1, Math.max(0, t - OPEN) / BEAT);
+      const beats = Math.max(0, t - OPEN) / BEAT;
       s.open = t < OPEN ? Math.max(s.from.open, ease(clamp(t / OPEN))) : 1 - ease(clamp((t - MADE) / CLOSE));
       s.wave = t >= OPEN ? climb(beats) : s.from.wave + (Math.round(s.from.wave) - s.from.wave) * ease(clamp((t / OPEN) * 2));
       s.t = t < OPEN ? s.t + passed : Math.max(0, t - MADE - CLOSE);
       const rest = t >= OPEN ? 1 - ease(clamp((t - OPEN) / 250)) : idle ? 1 : ease(clamp((t / OPEN) * 1.6 - 0.6));
-      const landed = t < OPEN ? 1 : t < MADE ? beats % 1 : clamp((t - MADE) / BEAT);
-      const light = idle && t < OPEN ? (0.5 - Math.cos((Math.PI * (OPEN - t)) / IDLE) / 2) * (LAYERS - 1) : s.open ? s.wave : still ? 2 * LAYERS : ((t - MADE) / 200) % (4 * LAYERS);      // a glint still runs through a finished stack now and then
+      const landed = t < OPEN ? 1 : beats < LAYERS - 1 ? beats % 1 : clamp(beats - LAYERS + 1);
+      const light = idle && t < OPEN ? (0.5 - Math.cos((Math.PI * (OPEN - t)) / IDLE) / 2) * -1.2 : s.open ? s.wave : still ? 2 * LAYERS : ((t - MADE) / 200) % (4 * LAYERS);      // a glint still runs through a finished stack now and then
 
       if (!s.held) {
         s.turn = within(s.shape, s.turn + s.push * passed);
@@ -104,7 +105,7 @@ export default function Drawing({ shape, asked, live, still, flat, setFlat, onTa
       s.printer.print(s.shape, ratio, getComputedStyle(el).fontFamily, {
         yaw: s.shape.yaw + Math.sin(s.clock / 5200) * 0.1 + s.turn, pitch: clamp((s.shape.pitch + s.tilt) / 1.2) * 1.2,
         clock: s.clock, t: s.t, open: s.open, wave: s.wave, rest, light, landed, seed: asked,
-        look: [LOOK[0] + Math.sin(s.clock / 3100) * 0.08 + s.turn, clamp((LOOK[1] + s.tilt) / 1.3) * 1.3],
+        look: [0.4 + clamp((LOOK[0] - 0.4 + Math.sin(s.clock / 3100) * 0.06 + s.turn) / 0.8) * 0.8, clamp((LOOK[1] + s.tilt) / 0.9) * 0.9],
       });
       if (s.beat < 0) setDrawn(true);
       const beat = t < OPEN ? 0 : t < MADE + CLOSE ? Math.min(LAST, 1 + Math.floor((t - OPEN) / BEAT)) : FINISHED;

@@ -3,7 +3,7 @@ import { shapes, type Shape } from "./shapes";
 // Draws a solid object in text characters, on the graphics card, in five passes:
 //   1. scene:  light and shade, 4 × 6 samples for each character
 //   2. ink:    outlines where one thing ends and another begins
-//   3. layers: puts that picture on a stack of sheets, from static at the back to clear at the front
+//   3. layers: puts that picture on a row of sheets, from static on the left to clear on the right
 //   4. pick:   finds the character whose ink is where the light is, or that follows the outline
 //   5. print:  copies the characters to the page
 
@@ -106,16 +106,16 @@ void main() {
   color = vec4(paint.rg, max(edge, paint.b), c.w < ${FAR} - 0.2);
 }`;
 
-/** How many sheets the stack has. */
-export const LAYERS = 6;
+/** How many sheets the row has. */
+export const LAYERS = 5;
 
 const layers = `${HEAD}
 uniform sampler2D ink;
 uniform vec4 now;                     // open, wave, rest and light: see \`print\`
-uniform vec4 look;                    // how far the open stack is turned and tilted, the width of the picture next to its height, and which static it is
-uniform vec3 more;                    // how much shows of a closed sheet to the right of the one in front and below it, and the time since the light came to this sheet, from 0 to 1
+uniform vec4 look;                    // how far the open row is turned, and from how far above it is seen, the width of the picture next to its height, and which static it is
+uniform vec3 more;                    // how much shows of a closed sheet to the left of the one in front and below it, and the time since the light came to this sheet, from 0 to 1
 out vec4 color;                       // white, amber, and how strong the outline is
-const float TOP = ${LAYERS - 1}.0, EYE = 5.0, GAP = 0.285, SMALL = 0.55;
+const float TOP = ${LAYERS - 1}.0, EYE = 5.0, GAP = 0.325, SMALL = 0.61;
 const vec2 PATCHES = vec2(8);
 float hash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 float line(vec2 p, vec2 a, vec2 b) { vec2 q = p - a, w = b - a; return length(q - w * clamp(dot(q, w) / dot(w, w), 0.0, 1.0)); }
@@ -123,23 +123,24 @@ vec3 U, V, N;                         // right and up on a sheet, and the way to
 vec2 room;                            // half the size of a sheet
 float open, small;
 vec3 place(vec2 q, float z) {
-  return (U * q.x + V * q.y) * small + N * GAP * open * (TOP * 0.5 - z) + vec3(vec2(more.x, -more.y) * (TOP - z) * (1.0 - open) + vec2(0, 0.04) * open, 0);
+  return (U * q.x + V * q.y) * small + N * GAP * min(look.z, 1.3) * open * (TOP * 0.5 - z) + vec3(-more.xy * (TOP - z) * (1.0 - open) + vec2(-0.045, 0.1) * min(look.z, 1.3) * open, 0);
 }
 vec2 seen(vec3 p) { return p.xy * EYE / (EYE + p.z); }
 
-/** A sheet at rest: light and dark patches, and a shadow under the sheet above it. */
+/** The shadow that the next sheet throws on this one. */
+float shade(vec2 q, float z) { return z > TOP - 0.5 ? 0.0 : smoothstep(0.2, 1.8, (q.x / room.x * 0.5 + 0.5) * PATCHES.x) * open; }
+
+/** A sheet at rest: light and dark patches. */
 float tiles(vec2 q, float z) {
   vec2 at = (q / room * 0.5 + 0.5) * PATCHES, id = floor(at), in2 = abs(fract(at) - 0.5);
   if (max(in2.x, in2.y) > 0.43) return 0.0;
-  float tone = mix(0.14, 0.42, mod(id.x + id.y + z, 2.0)) * (0.7 + 0.6 * hash(vec3(id, z + look.w)));
-  return z > TOP - 0.5 ? tone : tone * mix(1.0, 0.25, smoothstep(0.6, 3.2, min(at.x, at.y)) * open);
+  return mix(0.14, 0.42, mod(id.x + id.y + z, 2.0)) * (0.7 + 0.6 * hash(vec3(id, z + look.w))) * (1.0 - 0.95 * shade(q, z));
 }
 
-/** Attention: the patch that looks, and the four that it looks at. */
+/** Attention: the patch that looks, on the sheet before, and the four that it looks at. */
 vec2 looks(float i, float z) {
-  if (i < 0.5) return vec2(mod(z, 2.0), 1.0 - mod(z, 2.0));
-  float turn = (i - 0.9 + 0.4 * hash(vec3(i, z, look.w))) / 3.5 * 1.5708;
-  return floor(vec2(sin(turn), cos(turn)) * (6.2 + 1.7 * hash(vec3(z, i, 3))) + 0.3);
+  if (i < 0.5) return vec2(mod(z, 2.0), 3.0 + mod(z * 2.0, 3.0));
+  return floor(vec2(3.0 + 5.0 * hash(vec3(z, i, 3)), (i - 0.9 + 0.8 * hash(vec3(i, z, look.w))) * 2.0));
 }
 
 /** What a sheet has made of the picture: static on the first one, then larger blocks, smaller ones, and in the end all of it. */
@@ -148,22 +149,22 @@ vec3 paint(vec2 q, float z) {
   float fine = exp2(z), block = 2.0 * room.y / PATCHES.y / fine;
   if (z < 0.5) return vec3(pow(hash(vec3(floor(at * 2.0), look.w)), 2.5) * 0.9, 0, 0);
   if (z > TOP - 0.5) return textureLod(ink, q / full * 0.5 + 0.5, 0.0).rgb;
-  vec2 mid = z > 3.5 ? q : ((floor(at * fine) + 0.5) / fine / PATCHES * 2.0 - 1.0) * room;
-  vec4 c = textureLod(ink, mid / full * 0.5 + 0.5, z > 3.5 ? 1.0 : log2(block * 0.5 * size.y));
+  vec2 mid = z > 2.5 ? q : ((floor(at * fine) + 0.5) / fine / PATCHES * 2.0 - 1.0) * room;
+  vec4 c = textureLod(ink, mid / full * 0.5 + 0.5, z > 2.5 ? 1.0 : log2(block * 0.5 * size.y));
   c.rg = c.rg * mix(1.7, 1.0, z / TOP) + vec2(0.16 * c.a, 0);
-  if (z < 1.5) c.rg *= 0.5 + hash(vec3(floor(at * fine), 7));
-  return vec3(c.rg, z > 3.5 ? c.b : 0.0);
+  if (z < 1.5) c.rg *= 0.7 + 0.6 * hash(vec3(floor(at * fine), 7));
+  return vec3(c.rg, z > 2.5 ? c.b : 0.0);
 }
 
 void main() {
   vec2 size = vec2(textureSize(ink, 0)), p = (gl_FragCoord.xy / size * 2.0 - 1.0) * vec2(look.z, 1);
   open = now.x;
   float wave = now.y, rest = now.z, light = now.w, a = look.x * open, b = look.y * open, reached = floor(wave + 0.001);
-  U = vec3(cos(a), sin(a) * vec2(cos(b), sin(b)));
-  V = vec3(-sin(a), cos(a) * vec2(cos(b), sin(b)));
+  U = vec3(cos(a), sin(a) * vec2(sin(b), cos(b)));
+  V = vec3(0, cos(b), -sin(b));
   N = cross(U, V);
   small = mix(SMALL, 1.0, (1.0 - open) * (1.0 - open)) - 0.9 * open * pow(1.0 - open, 3.0);      // the corners need some room while it turns
-  room = mix(vec2(min(look.z, 1.2), 1) - more.xy * TOP * 0.5, vec2(min(look.z, 1.0)), open);
+  room = mix(vec2(min(look.z, 1.2), 1) - more.xy * TOP * 0.5, vec2(min(look.z, 1.0), 1), open);
   vec3 ray = vec3(p, EYE), eye = vec3(0, 0, -EYE), ahead = vec3(0), made = vec3(0);
   bool one = false, two = false;                                // whether a sheet is seen that the light has yet to come to, and one that it has been to
   for (float i = TOP + 1.0; i >= 0.0; i--) {                    // from the front to the back; the picture itself is one more sheet, on its way
@@ -171,27 +172,28 @@ void main() {
     float z = own ? wave : waits ? i - 1.0 : i;
     vec3 mid = place(vec2(0), z), hit = eye + ray * dot(mid - eye, N) / dot(ray, N) - mid;
     vec2 q = vec2(dot(hit, U), dot(hit, V)) / small, thin = fwidth(q);
-    q -= vec2(-0.5, 0.5) * more.xy * TOP * (1.0 - open);        // closed, they are a little off the middle
+    q -= vec2(0.5, 0.5) * more.xy * TOP * (1.0 - open);        // closed, they are a little off the middle
     vec2 left = room - abs(q);
     if ((waits ? one : two) || min(left.x, left.y) < 0.0) continue;
     float glow = exp(-2.0 * abs(z - light)), id = own ? reached : z;
     vec3 c;
     if (left.x < 1.1 * thin.x || left.y < 1.1 * thin.y) {       // the edge
-      float near = (left.x < left.y ? q.x > 0.0 : q.y < 0.0) ? 1.0 : 0.0;       // closed, only those on the right and at the bottom show
+      float near = (left.x < left.y ? q.x < 0.0 : q.y < 0.0) ? 1.0 : 0.0;       // closed, only those on the left and at the bottom show
       c = vec3(own ? mix(0.9, 0.3, rest) : 0.3, 0, 1);
       c = mix(vec3(0.16, 0.5 * glow, 1) * near, c, open);
       c.b = step(0.05, c.r + c.g);
     } else {
       float plain = tiles(q, id);
-      c = paint(q + vec2(-0.5, 0.5) * more.xy * TOP * (1.0 - open), id);
-      if (!own) c = vec3((c.r + c.g) * 0.8, 0, c.b * 0.8) * open;
-      float off = own ? 0.5 * (1.0 - z / TOP) : 0.5;
+      vec2 on = q + vec2(0.5, 0.5) * more.xy * TOP * (1.0 - open);
+      c = paint(on, id);
+      if (own) c = mix(c, paint(on, min(id + 1.0, TOP)), smoothstep(0.0, 0.6, wave - reached));      // it gets clearer on its way to the next sheet
+      else c = vec3((c.r + c.g) * 0.5, 0, c.b * 0.5) * open * (1.0 - 0.4 * shade(q, z));             // those behind it are dim, so it stands out
+      float off = own ? 0.3 * (1.0 - z / TOP) : waits ? 0.5 : mix(mix(0.35, 0.2, open), 0.5, rest);
       c.r = max(c.r, plain * off);
-      if (own) {                                     // the words of this sheet arrive
-        vec2 cell = floor((q / room * 0.5 + 0.5) * PATCHES);
-        for (float k = 0.0; k < 5.0; k++) if (plain > 0.0 && (k < 3.0 || z < TOP) && cell == looks(k, id)) c.rg = mix(c.rg, vec2(0, 0.9), 1.0 - more.z);
-      }
-      float warm = look.w < 0.5 ? rest * sqrt(glow) : 0.0;      // before the first question, a light goes through the stack at rest
+      // The words of this sheet arrive.
+      vec2 cell = floor((q / room * 0.5 + 0.5) * PATCHES);
+      for (float k = 0.0; k < 5.0; k++) if (plain > 0.0 && (k < 0.5 ? z == reached - 1.0 : own) && cell == looks(k, reached)) c.rg = mix(c.rg, vec2(0, 0.9), 1.0 - more.z);
+      float warm = look.w < 0.5 ? rest * sqrt(glow) : 0.0;      // before the first question, the light comes in on the left
       vec3 calm = vec3(plain * (1.0 - warm), plain * warm * 1.2, 0);
       c = waits ? calm : mix(c, calm, rest);
     }
@@ -200,16 +202,17 @@ void main() {
   // Where the light has been is seen through the sheets that wait, and those are dim.
   color = vec4(two ? mix(made, one ? ahead : made, rest) : ahead * mix(vec3(0.45, 0, 1), vec3(1), rest), 1);
 
-  // Attention: lines from the patch that looks.
-  if (open < 0.99 || rest > 0.5) return;
-  float shoot = smoothstep(0.0, 0.45, more.z), near = 1.0;
-  vec2 from = ((looks(0.0, reached) + 0.5) / PATCHES * 2.0 - 1.0) * room;
+  // Attention: lines from the patch that looks fly over to this sheet.
+  if (open < 0.99 || rest > 0.5 || reached < 0.5 || more.z > 0.99) return;
+  float head = smoothstep(0.0, 0.35, more.z), tail = smoothstep(0.45, 1.0, more.z), near = 1.0;
+  vec3 from = place(((looks(0.0, reached) + 0.5) / PATCHES * 2.0 - 1.0) * room, reached - 1.0);
   for (float i = 1.0; i < 5.0; i++) {
-    vec2 to = ((looks(i, reached) + 0.5) / PATCHES * 2.0 - 1.0) * room, last = seen(place(from, wave));
-    for (float k = 1.0; k <= 10.0; k++) {
-      float s = k / 10.0 * shoot;
-      vec2 next = seen(place(mix(from, to, s), wave) - N * 0.65 * s * (1.0 - s));
-      near = min(near, line(p, last, next));
+    vec3 to = place(((looks(i, reached) + 0.5) / PATCHES * 2.0 - 1.0) * room, wave);
+    vec2 last;
+    for (float k = 0.0; k <= 8.0; k++) {
+      float s = mix(tail, head, k / 8.0);
+      vec2 next = seen(mix(from, to, s) - N * 0.5 * s * (1.0 - s));
+      if (k > 0.0) near = min(near, line(p, last, next));
       last = next;
     }
   }
@@ -290,7 +293,7 @@ void main() {
   color = vec4(mix(vec3(0.945), vec3(1, 0.69, 0.18), c.b), 1) * ink;
 }`;
 
-type Program = { program: WebGLProgram; since: number; works: boolean; at: Record<string, WebGLUniformLocation | null> };
+type Program = { program: WebGLProgram; since: number; works: boolean; failed: boolean; at: Record<string, WebGLUniformLocation | null> };
 type Target = { frame: WebGLFramebuffer; textures: WebGLTexture[]; w: number; h: number };
 
 const SCENES = Object.values(shapes).map((shape) => scene(shape.code));
@@ -322,7 +325,7 @@ export class Printer {
     this.polite = gl.getExtension("KHR_parallel_shader_compile");
   }
 
-  /** Using programs before the browser has finished with them would freeze the page, and some may never work. Without a shape: those for the stack at rest. */
+  /** Using programs before the browser has finished with them would freeze the page, and some may never work. Without a shape: those for the row at rest. */
   state(shape?: Shape) {
     const all = [layers, pick, print, ...(shape ? [ink, scene(shape.code)] : [])].map((code) => this.check(code));
     return all.includes("broken") ? "broken" : all.includes("busy") ? "busy" : "ready";
@@ -330,7 +333,7 @@ export class Printer {
 
   /** Prepares the objects one by one: call it while nothing much happens. True if the browser froze meanwhile. */
   warm() {
-    const next = [ink, ...SCENES].find((code) => !this.programs.get(code)?.works);
+    const next = [ink, ...SCENES].find((code) => { const made = this.programs.get(code); return !made?.works && !made?.failed; });
     if (next) this.check(next);
     return !this.polite && !!next;
   }
@@ -348,11 +351,12 @@ export class Printer {
     if (made.works) return "ready";
     if (polite && !gl.getProgramParameter(made.program, polite.COMPLETION_STATUS_KHR)) return performance.now() - made.since > PATIENCE ? "broken" : "busy";
     made.works = gl.getProgramParameter(made.program, gl.LINK_STATUS);
+    made.failed = !made.works;
     return made.works ? "ready" : "broken";
   }
 
   private compile(code: string) {
-    const { gl } = this, made: Program = { program: gl.createProgram(), since: performance.now(), works: false, at: {} };
+    const { gl } = this, made: Program = { program: gl.createProgram(), since: performance.now(), works: false, failed: false, at: {} };
     for (const [type, source] of [[gl.VERTEX_SHADER, FULL], [gl.FRAGMENT_SHADER, code]] as const) {
       const shader = gl.createShader(type)!;
       gl.shaderSource(shader, source);
@@ -442,7 +446,7 @@ export class Printer {
 
   /**
    * `open` is how far apart the sheets are, from 0 to 1. `wave` is the sheet that the picture has reached, and `light` the one that is lit.
-   * `landed` goes from 0 to 1 after it came to a sheet. `rest` is how much the stack is just itself, with no picture in it. `clock` and `t` are in ms.
+   * `landed` goes from 0 to 1 after it came to a sheet. `rest` is how much the row is just itself, with no picture in it. `clock` and `t` are in ms.
    */
   print(shape: Shape, ratio: number, font: string, now: { yaw: number; pitch: number; clock: number; t: number; open: number; wave: number; rest: number; light: number; landed: number; seed: number; look: [number, number] }) {
     const { gl } = this, width = gl.drawingBufferWidth / ratio, height = gl.drawingBufferHeight / ratio;
@@ -455,7 +459,7 @@ export class Printer {
     const step = [(2 * tw) / ratio, (th / ratio) * (rows < 70 ? 0.5 : 1)], w = width - (LAYERS - 1) * step[0], h = height - (LAYERS - 1) * step[1] - th / ratio;
     // It is measured from the bottom left, like everything on the graphics card.
     const [x, y] = shape.mid ?? [0, 0], unit = Math.max((2 * shape.half[0]) / (w + width) * 2, (2 * shape.half[1]) / h);
-    const view = [x - (w / 2) * unit, y - (height - (h + th / ratio) / 2) * unit, (tw / ACROSS / ratio) * unit, (th / DOWN / ratio) * unit];
+    const view = [x - (width - w / 2) * unit, y - (height - (h + th / ratio) / 2) * unit, (tw / ACROSS / ratio) * unit, (th / DOWN / ratio) * unit];
     if (now.rest < 1) {
       this.run(scene(shape.code), drawn, { view, from: shape.from, to: shape.to, yaw: now.yaw, pitch: now.pitch, clock: now.clock / 1000, t: now.t / 1000 });
       this.run(ink, inked, { light: drawn.textures[0], form: drawn.textures[1] });
