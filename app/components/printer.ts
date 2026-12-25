@@ -107,125 +107,113 @@ void main() {
 }`;
 
 /** How many sheets the row has. */
-export const LAYERS = 31;
+export const LAYERS = 5;
 
 const layers = `${HEAD}
 uniform sampler2D ink;
-uniform vec4 now;                     // where the light is, how far the old picture is put away, how far the new one has come out, and which static it is
-uniform float wide;                   // the width of the picture next to its height
-out vec4 color;                       // white, amber, and how strong the outline is. An outline of about 0.2 is part of a block, and one of about 0.32 the edge of a thin sheet
-const int TOP = ${LAYERS - 1}, EVERY = 6;          // every sixth sheet keeps what the picture was there
-const float FAR = 0.24, NEAR = 0.52;               // half the height of the first and last place in the row, next to half the picture's
-const float SLIM = 1.0;                            // a sheet in the row has the same shape as the picture, so nothing is squeezed or cut
-const float REACH = (1.96 - 2.0 * SLIM * NEAR) / (NEAR - FAR);      // how far along the row goes for each step that a sheet gets larger
+uniform vec4 now;                     // open, wave, rest and light: see \`print\`
+uniform vec4 look;                    // how far the open row is turned, and from how far above it is seen, the width of the picture next to its height, and which static it is
+uniform float landed;                 // the time since the light came to this sheet, from 0 to 1
+out vec4 color;                       // white, amber, and how strong the outline is
+const float TOP = ${LAYERS - 1}.0, EYE = 5.0, GAP = 0.325, SMALL = 0.61;
+const vec2 PATCHES = vec2(8);
 float hash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+float line(vec2 p, vec2 a, vec2 b) { vec2 q = p - a, w = b - a; return length(q - w * clamp(dot(q, w) / dot(w, w), 0.0, 1.0)); }
+vec3 U, V, N;                         // right and up on a sheet, and the way to the sheet behind it
+vec2 room;                            // half the size of a sheet
+float open, small;
+vec3 place(vec2 q, float z) {
+  return (U * q.x + V * q.y) * small + N * GAP * min(look.z, 1.3) * open * (TOP * 0.5 - z) + vec3(vec2(-0.045, 0.1) * min(look.z, 1.3) * open, 0);
+}
+vec2 seen(vec3 p) { return p.xy * EYE / (EYE + p.z); }
 
-/** A sheet so far along the row: half its height, and where its middle is. The row comes towards us, so its tops and its bottoms are two straight lines. */
-vec3 place(float i) {
-  float k = FAR * pow(NEAR / FAR, i / float(TOP));
-  return vec3((-0.98 + REACH * (k - FAR) + SLIM * k) * wide, 0, k);
+/** The shadow that the next sheet throws on this one. */
+float shade(vec2 q, float z) { return z > TOP - 0.5 ? 0.0 : smoothstep(0.2, 1.8, (q.x / room.x * 0.5 + 0.5) * PATCHES.x) * open; }
+
+/** A sheet at rest: light and dark patches. */
+float tiles(vec2 q, float z) {
+  vec2 at = (q / room * 0.5 + 0.5) * PATCHES, id = floor(at), in2 = abs(fract(at) - 0.5);
+  if (max(in2.x, in2.y) > 0.43) return 0.0;
+  return mix(0.14, 0.42, mod(id.x + id.y + z, 2.0)) * (0.7 + 0.6 * hash(vec3(id, z + look.w))) * (1.0 - 0.95 * shade(q, z));
 }
 
-/** Part of a block, of a sheet that is this much there. */
-vec3 solid(float v, float there) { return vec3(v, 0, 0.16 + 0.08 * there); }
-
-/** A block: the average of the picture there, in one shade, with noise that is less at every step. */
-vec3 block(vec2 q, float n) {
-  vec2 across = vec2(wide, 1) * n * 0.5, id = floor(q * across), mid = (id + 0.5) / across;
-  vec4 c = textureLod(ink, mid * 0.5 + 0.5, log2(float(textureSize(ink, 0).y) / n));
-  float doubt = n < 5.0 ? 0.7 : n < 9.0 ? 0.3 : n < 17.0 ? 0.14 : 0.05;
-  float v = pow(clamp((c.r + c.g) * 2.6, 0.0, 1.0), 0.9) + doubt * (hash(vec3(id + 20.0, n + now.w)) - 0.4);
-  vec2 part = fract(q * across);
-  if (n < 5.0 && min(part.x, part.y) < 0.09) v *= 0.45;                                   // a hairline between the largest ones
-  return solid(clamp(v, 0.0, 1.0), 1.0);
+/** Attention: the patch that looks, on the sheet before, and the four that it looks at. */
+vec2 looks(float i, float z) {
+  if (i < 0.5) return vec2(mod(z, 2.0), 3.0 + mod(z * 2.0, 3.0));
+  return floor(vec2(3.0 + 5.0 * hash(vec3(z, i, 3)), (i - 0.9 + 0.8 * hash(vec3(i, z, look.w))) * 2.0));
 }
 
-/** How clear the picture is: 0 is static, 1 to 4 are blocks, each half as large as the last, and 5 is all of it. Every one covers the whole sheet. */
-vec3 paint(vec2 q, int level, float k) {
-  vec2 size = vec2(textureSize(ink, 0)), id = floor(q * vec2(wide, 1) * k * size.y / vec2(8, 12));
-  float noise = hash(vec3(id + 40.0, now.w * 7.0));
-  if (level <= 0) return solid(noise * noise, 1.0);
-  if (level < 5) return block(q, 4.0 * exp2(float(level - 1)));
-  vec4 c = textureLod(ink, q * 0.5 + 0.5, max(0.0, log2(1.0 / k) - 0.3));
-  float near = smoothstep(0.86, 0.99, k);                                  // small ones have no room for outlines, and get a soft fill instead
-  vec4 soft = textureLod(ink, q * 0.5 + 0.5, log2(size.y / 64.0));
-  vec3 all = vec3(max(c.r, max(c.b * 0.9, (soft.r + soft.g) * 1.4 * step(c.g, 0.2)) * (1.0 - near)) * mix(1.3, 1.0, near), c.g, c.b * near);
-  if (max(all.r, all.g) < 0.07 && all.b < 0.3 && k < 0.99) return solid(0.0, 1.0 - near);     // dark is still part of the picture
-  return all;
+/** What a sheet has made of the picture: static on the first one, then larger blocks, smaller ones, and in the end all of it. */
+vec3 paint(vec2 q, float z) {
+  vec2 full = vec2(look.z, 1), size = vec2(textureSize(ink, 0)), at = (q / room * 0.5 + 0.5) * PATCHES;
+  float fine = exp2(z), block = 2.0 * room.y / PATCHES.y / fine;
+  if (z < 0.5) return vec3(pow(hash(vec3(floor(at * 2.0), look.w)), 2.5) * 0.9, 0, 0);
+  if (z > TOP - 0.5) return textureLod(ink, q / full * 0.5 + 0.5, 0.0).rgb;
+  vec2 mid = z > 2.5 ? q : ((floor(at * fine) + 0.5) / fine / PATCHES * 2.0 - 1.0) * room;
+  vec4 c = textureLod(ink, mid / full * 0.5 + 0.5, z > 2.5 ? 1.0 : log2(block * 0.5 * size.y));
+  c.rg = c.rg * mix(1.7, 1.0, z / TOP) + vec2(0.16 * c.a, 0);
+  if (z < 1.5) c.rg *= 0.7 + 0.6 * hash(vec3(floor(at * fine), 7));
+  return vec3(c.rg, z > 2.5 ? c.b : 0.0);
 }
-
-struct Sheet { vec2 q; vec2 px; };
-
-/** Where this place is on a sheet: from -1 to 1 both ways. */
-Sheet on(vec2 p, vec3 at, float slim) {
-  vec2 half2 = vec2(wide * slim, 1) * at.z;
-  return Sheet((p - at.xy) / half2, 2.0 / float(textureSize(ink, 0).y) / half2);
-}
-
-bool inside(Sheet s) { return max(abs(s.q.x), abs(s.q.y)) <= 1.0; }
-bool rim(Sheet s, float thick) { return any(greaterThan(abs(s.q), 1.0 - thick * s.px)); }
-bool seam(Sheet s) { return s.q.x < -1.0 && s.q.x > -1.0 - 5.0 * s.px.x && abs(s.q.y) <= 1.0; }      // a dark line beside a sheet, so it stands clear of the one behind
 
 void main() {
-  vec2 size = vec2(textureSize(ink, 0)), p = (gl_FragCoord.xy / size * 2.0 - 1.0) * vec2(wide, 1);
-  float light = now.x, away = now.y, grown = now.z, there = 1.0 - smoothstep(0.0, 0.5, grown);
-  color = vec4(0, 0, 0, 1);
-
-  // The lit sheet, in front of all. It glides along the row, and at the end it goes on growing until it is all there is.
-  float home = away < 1.0 ? 1.0 - away : grown;
-  vec3 at = mix(place(away < 1.0 ? 0.0 : light), vec3(0, 0, 1), home);
-  float slim = mix(SLIM, 1.0, home);
-  Sheet s = on(p, at, slim);
-  if (inside(s)) {
-    if (home < 0.2 && (away >= 1.0 || away > 0.25) && rim(s, 1.2)) { color = vec4(0, 0.02, 1, 1); return; }
-    vec2 uv = s.q * vec2(slim, 1);
+  vec2 size = vec2(textureSize(ink, 0)), p = (gl_FragCoord.xy / size * 2.0 - 1.0) * vec2(look.z, 1);
+  open = now.x;
+  float wave = now.y, rest = now.z, light = now.w, a = look.x * open, b = look.y * open, reached = floor(wave + 0.001);
+  float shows = smoothstep(0.35, 0.9, open);                    // the row is gone by the time the picture has turned to face you, so that is all there is
+  U = vec3(cos(a), sin(a) * vec2(sin(b), cos(b)));
+  V = vec3(0, cos(b), -sin(b));
+  N = cross(U, V);
+  small = mix(SMALL, 1.0, (1.0 - open) * (1.0 - open)) - 0.9 * open * pow(1.0 - open, 3.0);      // the corners need some room while it turns
+  room = vec2(mix(look.z, min(look.z, 1.0), open), 1);
+  vec3 ray = vec3(p, EYE), eye = vec3(0, 0, -EYE), ahead = vec3(0), made = vec3(0);
+  bool one = false, two = false;                                // whether a sheet is seen that the light has yet to come to, and one that it has been to
+  for (float i = TOP + 1.0; i >= 0.0; i--) {                    // from the front to the back; the picture itself is one more sheet, on its way
+    bool own = i == reached + 1.0, waits = i > reached + 1.0;
+    float z = own ? wave : waits ? i - 1.0 : i;
+    vec3 mid = place(vec2(0), z), hit = eye + ray * dot(mid - eye, N) / dot(ray, N) - mid;
+    vec2 q = vec2(dot(hit, U), dot(hit, V)) / small, thin = fwidth(q);
+    vec2 left = room - abs(q);
+    if ((waits ? one : two) || min(left.x, left.y) < 0.0) continue;
+    float glow = exp(-2.0 * abs(z - light)), id = own ? reached : z;
     vec3 c;
-    if (away < 1.0) c = paint(uv, int(5.99 - 5.99 * away), at.z);             // the old picture breaks up again
+    if (shows > 0.5 && (left.x < 1.1 * thin.x || left.y < 1.1 * thin.y)) c = vec3(own ? mix(0.9, 0.3, rest) : 0.3, 0, 1);      // the edge
     else {
-      float x = min(5.0, (light + 1.0) / float(EVERY));
-      int level = int(x);
-      float change = clamp((x - float(level) - 0.55) / 0.45, 0.0, 1.0);
-      c = paint(uv, level, at.z);
-      if (level < 5 && change > 0.0) {                                         // it becomes the next one, each block splitting in its turn
-        float n = 4.0 * exp2(float(max(level - 1, 0)));
-        float when = hash(vec3(floor(uv * vec2(wide, 1) * n * 0.5) + 60.0, float(level)));
-        if (when < change) {
-          c = paint(uv, level + 1, at.z);
-          if (level < 3 && c.r > 0.45 && change - when < 0.1 && change < 0.99) c = vec3(0, max(0.55, c.r), c.b);      // a few glow, and only on the thing itself
-        }
-      }
+      float plain = tiles(q, id);
+      c = paint(q, id);
+      if (own) c = mix(c, paint(q, min(id + 1.0, TOP)), smoothstep(0.0, 0.6, wave - reached));      // it gets clearer on its way to the next sheet
+      else c = vec3((c.r + c.g) * 0.5, 0, c.b * 0.5) * open * (1.0 - 0.4 * shade(q, z));             // those behind it are dim, so it stands out
+      float off = own ? 0.3 * (1.0 - z / TOP) : waits ? 0.5 : mix(mix(0.35, 0.2, open), 0.5, rest);
+      c.r = max(c.r, plain * off);
+      // The words of this sheet arrive.
+      vec2 cell = floor((q / room * 0.5 + 0.5) * PATCHES);
+      for (float k = 0.0; k < 5.0; k++) if (plain > 0.0 && (k < 0.5 ? z == reached - 1.0 : own) && cell == looks(k, reached)) c.rg = mix(c.rg, vec2(0, 0.9), 1.0 - landed);
+      float warm = look.w < 0.5 ? rest * sqrt(glow) : 0.0;      // before the first question, the light comes in on the left
+      vec3 calm = vec3(plain * (1.0 - warm), plain * warm * 1.2, 0);
+      c = waits ? calm : mix(c, calm, rest);
     }
-    color = vec4(c, 1);
-    return;
+    if (!own) c *= shows;
+    if (waits) { ahead = c; one = true; } else { made = c; two = true; }
   }
-  if (there <= 0.0 || (away >= 1.0 && light > 1.0 && seam(s))) return;
+  // Where the light has been is seen through the sheets that wait, and those are dim.
+  color = vec4(two ? mix(made, one ? ahead : made, rest) : ahead * mix(vec3(0.45, 0, 1), vec3(1), rest), 1);
 
-  // The sheets that keep what they had. The nearer one is in front.
-  for (int i = TOP - EVERY; i >= 0; i -= EVERY) {
-    if (away < 1.0 || light <= float(i) + 0.3) continue;
-    vec3 at = place(float(i));
-    Sheet k = on(p, at, SLIM);
-    if (seam(k) && i > 0) return;
-    if (!inside(k)) continue;
-    if (rim(k, 1.5)) { if (there > 0.5) color = vec4(0.55, 0, 1, 1); return; }
-    vec3 c = paint(k.q * vec2(SLIM, 1), i / EVERY, at.z);
-    if (c.b > 0.15 && c.b < 0.25) color = vec4(c.rg, 0.16 + (c.b - 0.16) * there, 1);
-    else color = vec4(c * step(0.5, there), 1);
-    return;
+  // Attention: lines from the patch that looks fly over to this sheet.
+  if (open < 0.99 || rest > 0.5 || reached < 0.5 || landed > 0.99) return;
+  float head = smoothstep(0.0, 0.35, landed), tail = smoothstep(0.45, 1.0, landed), near = 1.0;
+  vec3 from = place(((looks(0.0, reached) + 0.5) / PATCHES * 2.0 - 1.0) * room, reached - 1.0);
+  for (float i = 1.0; i < 5.0; i++) {
+    vec3 to = place(((looks(i, reached) + 0.5) / PATCHES * 2.0 - 1.0) * room, wave);
+    vec2 last;
+    for (float k = 0.0; k <= 8.0; k++) {
+      float s = mix(tail, head, k / 8.0);
+      vec2 next = seen(mix(from, to, s) - N * 0.5 * s * (1.0 - s));
+      if (k > 0.0) near = min(near, line(p, last, next));
+      last = next;
+    }
   }
-
-  // The place of the last sheet, while the light has yet to come to it.
-  Sheet last = on(p, place(float(TOP)), SLIM);
-  if (away >= 1.0 && light < float(TOP) && inside(last)) {
-    if (rim(last, 1.2)) color = vec4(0, 0, 1, 1);
-    return;
-  }
-
-  // All the thin ones: only their edges, evenly spaced, and a little taller, so that they show above and below those in front.
-  vec2 cell = floor(gl_FragCoord.xy / vec2(4, 6)), mid = ((cell + 0.5) * vec2(4, 6) / size * 2.0 - 1.0) * vec2(wide, 1);
-  float apart = max(2.0, floor(size.x / 4.0 / 36.0)), far = mid.x / wide + 0.98, k = FAR + far / REACH;
-  if (mod(cell.x, apart) == 0.0 && far >= 0.0 && k < NEAR - 0.01 && abs(mid.y) <= 1.1 * k && (away >= 1.0 || far < away * 3.2 - 0.6))
-    color = vec4(0, 0, 0.28 + 0.08 * there, 1);
+  if (near < 1.1 / size.y) color = vec4(0, 1, 1, 1);
+  else color.rgb *= mix(0.4, 1.0, smoothstep(4.0, 14.0, near * size.y));      // a dark seam, so the line is clear of the sheet
 }`;
 
 const pick = `${HEAD}
@@ -264,16 +252,6 @@ int stroke(ivec2 from, float cut, out vec2 paint) {
 
 void main() {
   vec2 cell = floor(gl_FragCoord.xy), size = vec2(textureSize(ink, 0));
-  vec3 part = texelFetch(ink, ivec2(cell) * ivec2(4, 6) + ivec2(2, 3), 0).rgb;
-  if (part.b > 0.15 && part.b < 0.25) {          // part of a block: the same heavy character all over, in one of a few shades. Dark is dim, never empty
-    float shade = floor(max(part.r, part.g) * 6.0 + 0.5) / 6.0;
-    color = vec4(float(${char("@")}) / 255.0, (0.14 + 0.86 * shade) * clamp((part.b - 0.16) / 0.08, 0.0, 1.0), float(part.g > part.r), 1);
-    return;
-  }
-  if (part.b > 0.27 && part.b < 0.37) {          // the edge of a thin sheet, very dim
-    color = vec4(float(${char("|")}) / 255.0, 0.24 * clamp((part.b - 0.28) / 0.08, 0.0, 1.0), 0, 1);
-    return;
-  }
   vec2 paint;
   int best = stroke(ivec2(cell) * ivec2(4, 6), 0.4, paint);
   if (best >= 0) {
@@ -464,9 +442,9 @@ export class Printer {
 
   /**
    * `open` is how far apart the sheets are, from 0 to 1. `wave` is the sheet that the picture has reached, and `light` the one that is lit.
-   * `landed` goes from 0 to 1 after each jump of attention. `rest` is how much the row is just itself, with no picture in it. `clock` and `t` are in ms.
+   * `landed` goes from 0 to 1 after it came to a sheet. `rest` is how much the row is just itself, with no picture in it. `clock` and `t` are in ms.
    */
-  print(shape: Shape, ratio: number, font: string, now: { yaw: number; pitch: number; clock: number; t: number; wave: number; away: number; out: number; seed: number; bare: boolean }) {
+  print(shape: Shape, ratio: number, font: string, now: { yaw: number; pitch: number; clock: number; t: number; open: number; wave: number; rest: number; light: number; landed: number; seed: number; look: [number, number] }) {
     const { gl } = this, width = gl.drawingBufferWidth / ratio, height = gl.drawingBufferHeight / ratio;
     const tw = Math.max(5, Math.round(Math.max(3, Math.min(6.2, Math.max(4.2, width / 100), height / 88)) * this.size * ratio)), th = Math.round(tw * 1.7);
     const cols = Math.ceil((width * ratio) / tw), rows = Math.ceil((height * ratio) / th), samples = [cols * ACROSS, rows * DOWN] as const;
@@ -477,13 +455,13 @@ export class Printer {
     // It is measured from the bottom left, like everything on the graphics card.
     const [x, y] = shape.mid ?? [0, 0], unit = Math.max((2 * shape.half[0]) / width, (2 * shape.half[1]) / h);
     const view = [x - (width / 2) * unit, y - (height / 2) * unit, (tw / ACROSS / ratio) * unit, (th / DOWN / ratio) * unit];
-    if (!now.bare) {
+    if (now.rest < 1) {
       this.run(scene(shape.code), drawn, { view, from: shape.from, to: shape.to, yaw: now.yaw, pitch: now.pitch, clock: now.clock / 1000, t: now.t / 1000 });
       this.run(ink, inked, { light: drawn.textures[0], form: drawn.textures[1] });
     }
     gl.bindTexture(gl.TEXTURE_2D, inked.textures[0]);
     gl.generateMipmap(gl.TEXTURE_2D);                             // smaller and smaller copies, which are the blur. Without them the texture has no size, even at rest
-    this.run(layers, stacked, { ink: inked.textures[0], now: [now.wave, now.away, now.out, now.seed], wide: width / height });
+    this.run(layers, stacked, { ink: inked.textures[0], now: [now.open, now.wave, now.rest, now.light], look: [...now.look, width / height, now.seed], landed: now.landed });
     this.run(pick, picked, { ink: stacked.textures[0], ruler: this.ruler });
     this.run(print, null, { cells: picked.textures[0], tiles: this.tiles, tile: [tw, th] });
   }
